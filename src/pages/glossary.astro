@@ -1,0 +1,129 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Markdown from '../components/Markdown.astro';
+
+const explainer = `
+## Systems Sisters Glossary
+
+A simple glossary tool that allows you to:
+- Upload glossary terms from CSV or JSON files
+- Add and remove terms dynamically
+- Export your glossary as a CSV file
+
+Upload a CSV file with terms and definitions, or a JSON file with the same structure to get started.
+`;
+---
+
+<Layout title="Systems Sisters Glossary">
+    <div class="flex flex-col gap-8">
+        <section>
+            <h1 class="mb-6">Systems Sisters Glossary</h1>
+            <Markdown content={explainer} class="mb-8" />
+        </section>
+
+        <section class="flex flex-wrap gap-4 items-center">
+            <input type="file" id="fileInput" accept=".csv,.json" class="px-4 py-2 border border-gray-300 rounded-lg bg-white text-black">
+            <button onclick="exportCSV()" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">Download Current List</button>
+        </section>
+
+        <section>
+            <table id="glossaryTable" class="w-full border-collapse border border-gray-300">
+                <thead>
+                    <tr class="bg-gray-100">
+                        <th class="border border-gray-300 px-4 py-2 text-left text-black">Term</th>
+                        <th class="border border-gray-300 px-4 py-2 text-left text-black">Definition</th>
+                        <th class="border border-gray-300 px-4 py-2 text-left text-black">Remove</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </section>
+    </div>
+
+    <script>
+        const tableBody = document.querySelector("#glossaryTable tbody");
+        let glossary = [];
+
+        document.getElementById("fileInput").addEventListener("change", handleFile);
+
+        function handleFile(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = evt => {
+                const text = evt.target.result;
+                if (file.name.endsWith(".csv")) {
+                    parseCSV(text);
+                } else if (file.name.endsWith(".json")) {
+                    try {
+                        glossary = JSON.parse(text);
+                        render();
+                    } catch (error) {
+                        alert("Error parsing JSON file: " + error.message);
+                    }
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function parseCSV(text) {
+            const rows = text.trim().split("\n");
+            glossary = []; // Clear existing data
+            rows.forEach(row => {
+                // Simple CSV parsing - handles basic cases
+                const [term, def] = row.split(",").map(item => item.trim());
+                if (term && term !== "Term") { // Skip header row if present
+                    glossary.push({term, def: def || ""});
+                }
+            });
+            render();
+        }
+
+        function render() {
+            tableBody.innerHTML = "";
+            glossary.forEach((item, idx) => {
+                const row = document.createElement("tr");
+                row.innerHTML = `
+                    <td class="border border-gray-300 px-4 py-2">${escapeHtml(item.term)}</td>
+                    <td class="border border-gray-300 px-4 py-2">${escapeHtml(item.def || "")}</td>
+                    <td class="border border-gray-300 px-4 py-2">
+                        <button onclick="remove(${idx})" class="px-2 py-1 bg-red-600 text-white rounded hover:bg-red-700">❌</button>
+                    </td>
+                `;
+                tableBody.appendChild(row);
+            });
+        }
+
+        function remove(i) {
+            glossary.splice(i, 1);
+            render();
+        }
+
+        function exportCSV() {
+            if (glossary.length === 0) {
+                alert("No glossary terms to export!");
+                return;
+            }
+            
+            const lines = ["Term,Definition"]; // Add header
+            lines.push(...glossary.map(g => `"${g.term}","${g.def || ""}"`));
+            const blob = new Blob([lines.join("\n")], {type: "text/csv"});
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = "systems-sisters-glossary.csv";
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // Make functions globally available
+        window.remove = remove;
+        window.exportCSV = exportCSV;
+    </script>
+</Layout>
